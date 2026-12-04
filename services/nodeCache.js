@@ -19,16 +19,27 @@ const getLastRefreshedAt = async () => {
 	return value ? new Date(value) : null;
 };
 
-const ensureStatsComputed = async (region, lastRefreshedAt) => {
-	const cached = statsCache[region];
-	if (cached && cached.refreshedAtMs === (lastRefreshedAt ? lastRefreshedAt.getTime() : null)) return cached.stats;
+const pendingStats = {};
 
+const computeRegionStats = async (region, refreshedAtMs) => {
 	const buffer = await getCachedNodes(region);
 	if (!buffer) return null;
 
 	const stats = computeStats(unpack(buffer));
-	statsCache[region] = { refreshedAtMs: lastRefreshedAt ? lastRefreshedAt.getTime() : null, stats };
+	statsCache[region] = { refreshedAtMs, stats };
 	return stats;
+};
+
+// Requests arriving while the statistics of a region are being computed wait for that computation
+const ensureStatsComputed = (region, lastRefreshedAt) => {
+	const refreshedAtMs = lastRefreshedAt ? lastRefreshedAt.getTime() : null;
+	const cached = statsCache[region];
+	if (cached && cached.refreshedAtMs === refreshedAtMs) return cached.stats;
+
+	pendingStats[region] ??= computeRegionStats(region, refreshedAtMs).finally(() => {
+		delete pendingStats[region];
+	});
+	return pendingStats[region];
 };
 
 const getStats = async (region = 'pl') => {
