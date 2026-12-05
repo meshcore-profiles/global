@@ -174,12 +174,12 @@ const geoCheck = ip => {
  * @param {string} email - Email address to validate
  * @returns {Promise<object|null>} Validation result or null
  * @example
- * const result = await tcpClient.checkTempEmail('user@tempmail.com');
+ * const result = await tcpClient.checkEmail('user@tempmail.com');
  * // { success: true, email: '...', domain: '...', blacklisted: true, reason: 'domain' } - reason: 'email' | 'domain' | null
  */
-const checkTempEmail = email => {
+const checkEmail = email => {
 	if (!email || typeof email !== 'string') return Promise.resolve(null);
-	return sendRequest(`temp_emails:${encodeURIComponent(email.trim())}`);
+	return sendRequest(`check_email:${encodeURIComponent(email.trim())}`);
 };
 
 /**
@@ -356,7 +356,7 @@ const isClientConnected = () => isConnected;
 
 export {
 	geoCheck,
-	checkTempEmail,
+	checkEmail,
 	checkBlockedDomain,
 	checkGoodBot,
 	checkInternalIp,
