@@ -170,12 +170,12 @@ const geoCheck = ip => {
 };
 
 /**
- * Checks if email domain is in disposable/temporary email blacklist
+ * Checks if the email address or its domain is blacklisted (known spam addresses, disposable/temporary providers)
  * @param {string} email - Email address to validate
  * @returns {Promise<object|null>} Validation result or null
  * @example
  * const result = await tcpClient.checkTempEmail('user@tempmail.com');
- * // { success: true, email: '...', domain: '...', blacklisted: true }
+ * // { success: true, email: '...', domain: '...', blacklisted: true, reason: 'domain' } - reason: 'email' | 'domain' | null
  */
 const checkTempEmail = email => {
 	if (!email || typeof email !== 'string') return Promise.resolve(null);
@@ -340,7 +340,7 @@ const geoCities = (country, state, query) => {
  * //   success: true, status: 'ok',
  * //   connections: { active: 2, total: 10 },
  * //   cacheSize: { geoIp: 450, nsfw: 0, colors: 0, ipCheck: 120, goodBot: 30, geoPlaces: 12 },
- * //   blacklist: 1250, goodBots: 89, forbiddenWords: 342, weakPasswords: 50000, ipLists: 15000,
+ * //   blacklist: 1250, emailBlacklist: 220, goodBots: 89, forbiddenWords: 342, weakPasswords: 50000, ipLists: 15000,
  * //   geoPlaces: { countries: 250, states: 3865 }, serverIpUpdatedAt: '2026-05-22T04:00:00.000Z',
  * //   startedAt: '2026-05-22T04:00:00.000Z', uptime: 3600,
  * //   requests: { global: { requests: 0, successes: 0, errors: 0 }, byCategory: { geo_check: {...}, ... } }
