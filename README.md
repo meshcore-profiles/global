@@ -7,7 +7,7 @@ Shared scripts used across every MeshCore backend project - added as a git submo
 - [`services/redis.js`](services/redis.js) - shared Redis client (database 8), connected once on import.
 - [`services/axios.js`](services/axios.js) - shared axios instance with a custom `User-Agent` built from the consuming repo's own `package.json`, and a default timeout.
 - [`services/nodeCache.js`](services/nodeCache.js) - reads the MeshCore node buffers cached in Redis (`meshcore:nodes:all`/`meshcore:nodes:pl`/`meshcore:nodes:updatedAt`, written by `meshcore-profiles/cronjobs`) and exposes `getCachedNodes`, `getLastRefreshedAt`, `getStats` (memoized per region via `utils/nodeStats.js`) and `formatWarsawDate`.
-- [`services/githubDigests.js`](services/githubDigests.js) - `fetchGithubDigests` (SHA-256 of the MeshCore firmware release assets from the GitHub API, with `ETag` revalidation) and `digestKey`. Written to Redis by the cronjobs worker; the flasher calls it only when Redis has no copy.
+- [`services/firmwareReleases.js`](services/firmwareReleases.js) - `fetchFirmwareReleases`: the firmware release list with the GitHub SHA-256 of every file. Written to Redis by the cronjobs worker; the flasher calls it only when Redis has no copy.
 - [`utils/redisKeys.js`](utils/redisKeys.js) - `MESHCORE_KEYS`, the names of the Redis keys shared between projects.
 - [`utils/nodeStats.js`](utils/nodeStats.js) - `REDIS_KEYS` plus pure node-stats computation (`getNodeStatus`, `computeStats`) shared by `services/nodeCache.js` and the cronjobs worker.
 - [`middlewares/morgan.js`](middlewares/morgan.js) - shared request logger (requires `morgan` from the consuming repo's own dependencies).
@@ -20,6 +20,15 @@ Shared scripts used across every MeshCore backend project - added as a git submo
 - [`views/seo-head.ejs`](views/seo-head.ejs) - the `<head>` tags rendered from the `createSeo` result.
 - [`utils/sitemap.js`](utils/sitemap.js) - `createSitemap` route handler (cached with a TTL in production) and `escapeXml`.
 - [`utils/robots.js`](utils/robots.js) - `createRobots({ allow, disallow })` handler for `/robots.txt`.
+
+## Redis keys
+
+All projects share database 8, so every key says who owns it:
+
+- `meshcore:<topic>:<field>` - data shared between projects. Written only by `meshcore-profiles/cronjobs`, named only in `utils/redisKeys.js`, read by anyone.
+- `<project>:<type>:...` - state of one project (`mcprof-www:`, `mcprof-map:`, `mcprof-flasher:`, `mcpl:`, `mcpl-docs:`), which nothing else reads or writes.
+- A shared key gets a TTL only when every reader can get the data elsewhere. Otherwise it stays until the next refresh overwrites it.
+- Renaming or dropping a key includes deleting the old one from Redis: nothing expires it.
 
 ## Used by
 
