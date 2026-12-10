@@ -12,6 +12,7 @@ Shared scripts used across every MeshCore backend project - added as a git submo
 - [`utils/nodeStats.js`](utils/nodeStats.js) - `REDIS_KEYS` plus pure node-stats computation (`getNodeStatus`, `computeStats`) shared by `services/nodeCache.js` and the cronjobs worker.
 - [`middlewares/morgan.js`](middlewares/morgan.js) - shared request logger (requires `morgan` from the consuming repo's own dependencies).
 - [`database/mongoose.js`](database/mongoose.js) - single Mongoose connection, connected on import.
+- [`database/models/flasherTesterSignup.model.js`](database/models/flasherTesterSignup.model.js) - signups for the closed tests of the MeshCore Flasher app, written by the signup forms of meshcorepolska.org, the map and the flasher, read by the flasher's `tools/notify-testers.js`.
 - [`database/syncIndexes.js`](database/syncIndexes.js) - standalone script that syncs Mongoose indexes for every model in the consuming repo's own `database/models` against the actual state in MongoDB.
 - [`middlewares/timeout.js`](middlewares/timeout.js) - factory `({ ms, onTimeout })` for a request timeout (time until the response headers are sent). Exposes `req.signal`, aborted on timeout or client disconnect.
 - [`middlewares/rateLimit.js`](middlewares/rateLimit.js) - factory over `express-rate-limit` with a Redis store (`prefix` is required; `redis: false` keeps the counters in memory). Requires `express-rate-limit` and `rate-limit-redis` from the consuming repo.
@@ -20,6 +21,7 @@ Shared scripts used across every MeshCore backend project - added as a git submo
 - [`views/seo-head.ejs`](views/seo-head.ejs) - the `<head>` tags rendered from the `createSeo` result.
 - [`utils/sitemap.js`](utils/sitemap.js) - `createSitemap` route handler (cached with a TTL in production) and `escapeXml`.
 - [`utils/robots.js`](utils/robots.js) - `createRobots({ allow, disallow })` handler for `/robots.txt`.
+- [`tools/play-release-notes.js`](tools/play-release-notes.js) - run from a repo root: writes the Google Play release notes of an app version (default: `apps/mobile/app.json`) from every `locales/<lang>/mobile/appChangelog.json` to `locales/changelogs/<version>.txt`. Over Play's 500 characters it keeps the same first changes in every language and ends with a pointer to the full list in the app.
 
 ## Redis keys
 
