@@ -40,7 +40,7 @@ detector.addDetector({
 i18next
 	.use(detector)
 	.init({
-		initImmediate: false,
+		initAsync: false,
 		resources,
 		fallbackLng: FALLBACK_LANGUAGE,
 		supportedLngs: SUPPORTED,
