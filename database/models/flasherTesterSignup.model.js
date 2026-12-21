@@ -1,6 +1,6 @@
 import { Schema, model } from 'mongoose';
 
-// Signups for the closed tests of the MeshCore Flasher app, collected by meshcorepolska.org, the map and the flasher; invited by
+// Signups for the closed tests of the MeshCore Flasher app, collected by signup forms that are gone now; invited by
 // tools/notify-testers.js of flasher.meshcoreprofiles.com.
 const FlasherTesterSignupSchema = new Schema({
 	email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 254 },
