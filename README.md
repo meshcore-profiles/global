@@ -7,7 +7,6 @@ Shared scripts used across every MeshCore backend project - added as a git submo
 - [`services/redis.js`](services/redis.js) - shared Redis client (database 8), connected once on import.
 - [`services/axios.js`](services/axios.js) - shared axios instance with a custom `User-Agent` built from the consuming repo's own `package.json`, and a default timeout.
 - [`services/nodeCache.js`](services/nodeCache.js) - reads the MeshCore node buffers cached in Redis (`meshcore:nodes:all`/`meshcore:nodes:pl`/`meshcore:nodes:updatedAt`, written by `meshcore-profiles/cronjobs`) and exposes `getCachedNodes`, `getLastRefreshedAt`, `getStats` (memoized per region via `utils/nodeStats.js`) and `formatWarsawDate`.
-- [`services/firmwareReleases.js`](services/firmwareReleases.js) - `fetchFirmwareReleases`: the firmware release list with the GitHub SHA-256 of every file. Written to Redis by the cronjobs worker; the flasher calls it only when Redis has no copy.
 - [`utils/redisKeys.js`](utils/redisKeys.js) - `MESHCORE_KEYS`, the names of the Redis keys shared between projects.
 - [`utils/nodeStats.js`](utils/nodeStats.js) - `REDIS_KEYS` plus pure node-stats computation (`getNodeStatus`, `computeStats`) shared by `services/nodeCache.js` and the cronjobs worker.
 - [`middlewares/morgan.js`](middlewares/morgan.js) - shared request logger (requires `morgan` from the consuming repo's own dependencies).
