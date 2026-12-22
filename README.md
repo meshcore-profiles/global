@@ -13,7 +13,7 @@ Shared scripts used across every MeshCore backend project - added as a git submo
 - [`database/mongoose.js`](database/mongoose.js) - single Mongoose connection, connected on import.
 - [`database/models/flasherTesterSignup.model.js`](database/models/flasherTesterSignup.model.js) - signups for the closed tests of the MeshCore Flasher app, collected by signup forms that are gone now, read by the flasher's `tools/notify-testers.js`.
 - [`database/syncIndexes.js`](database/syncIndexes.js) - standalone script that syncs Mongoose indexes for every model in the consuming repo's own `database/models` against the actual state in MongoDB.
-- [`middlewares/timeout.js`](middlewares/timeout.js) - factory `({ ms, onTimeout })` for a request timeout (time until the response headers are sent). Exposes `req.signal`, aborted on timeout or client disconnect.
+- [`middlewares/timeout.js`](middlewares/timeout.js) - factory `({ ms, onTimeout: (req, res) => ... })` for a request timeout (`ms` without traffic on the socket before the response headers are sent). Used again on a route it overrides the global limit. Exposes `req.signal`, aborted on timeout or client disconnect.
 - [`middlewares/rateLimit.js`](middlewares/rateLimit.js) - factory over `express-rate-limit` with a Redis store (`prefix` is required; `redis: false` keeps the counters in memory). Requires `express-rate-limit` and `rate-limit-redis` from the consuming repo.
 - [`middlewares/noindex.js`](middlewares/noindex.js) - sets `X-Robots-Tag: noindex`, mounted on `/api`.
 - [`utils/seo.js`](utils/seo.js) - `createSeo` (meta data and JSON-LD) and `ORGANIZATIONS`, the only place for organization data.
