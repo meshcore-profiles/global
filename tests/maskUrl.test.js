@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import maskUrl from '../middlewares/maskUrl.js';
+import maskUrl from '../middleware/maskUrl.js';
 
 const cases = [
 	['/auth/google/callback?state=secret&code=secret&scope=email', '/auth/google/callback?state=<SECURED>&code=<SECURED>&scope=email'],

@@ -9,13 +9,13 @@ Shared scripts used across every MeshCore backend project - added as a git submo
 - [`services/nodeCache.js`](services/nodeCache.js) - reads the MeshCore node buffers cached in Redis (`meshcore:nodes:all`/`meshcore:nodes:pl`/`meshcore:nodes:updatedAt`, written by `meshcore-profiles/cronjobs`) and exposes `getCachedNodes`, `getLastRefreshedAt`, `getStats` (memoized per region via `utils/nodeStats.js`) and `formatWarsawDate`.
 - [`utils/redisKeys.js`](utils/redisKeys.js) - `MESHCORE_KEYS`, the names of the Redis keys shared between projects.
 - [`utils/nodeStats.js`](utils/nodeStats.js) - `REDIS_KEYS` plus pure node-stats computation (`getNodeStatus`, `computeStats`) shared by `services/nodeCache.js` and the cronjobs worker.
-- [`middlewares/morgan.js`](middlewares/morgan.js) - shared request logger (requires `morgan` from the consuming repo's own dependencies).
+- [`middleware/morgan.js`](middleware/morgan.js) - shared request logger (requires `morgan` from the consuming repo's own dependencies).
 - [`database/mongoose.js`](database/mongoose.js) - single Mongoose connection, connected on import.
 - [`database/models/flasherTesterSignup.model.js`](database/models/flasherTesterSignup.model.js) - signups for the closed tests of the MeshCore Flasher app, collected by signup forms that are gone now, read by the flasher's `tools/notify-testers.js`.
 - [`database/syncIndexes.js`](database/syncIndexes.js) - standalone script that syncs Mongoose indexes for every model in the consuming repo's own `database/models` against the actual state in MongoDB.
-- [`middlewares/timeout.js`](middlewares/timeout.js) - factory `({ ms, onTimeout: (req, res) => ... })` for a request timeout (`ms` without traffic on the socket before the response headers are sent). Used again on a route it overrides the global limit. Exposes `req.signal`, aborted on timeout or client disconnect.
-- [`middlewares/rateLimit.js`](middlewares/rateLimit.js) - factory over `express-rate-limit` with a Redis store (`prefix` is required; `redis: false` keeps the counters in memory). Requires `express-rate-limit` and `rate-limit-redis` from the consuming repo.
-- [`middlewares/noindex.js`](middlewares/noindex.js) - sets `X-Robots-Tag: noindex`, mounted on `/api`.
+- [`middleware/timeout.js`](middleware/timeout.js) - factory `({ ms, onTimeout: (req, res) => ... })` for a request timeout (`ms` without traffic on the socket before the response headers are sent). Used again on a route it overrides the global limit. Exposes `req.signal`, aborted on timeout or client disconnect.
+- [`middleware/rateLimit.js`](middleware/rateLimit.js) - factory over `express-rate-limit` with a Redis store (`prefix` is required; `redis: false` keeps the counters in memory). Requires `express-rate-limit` and `rate-limit-redis` from the consuming repo.
+- [`middleware/noindex.js`](middleware/noindex.js) - sets `X-Robots-Tag: noindex`, mounted on `/api`.
 - [`utils/seo.js`](utils/seo.js) - `createSeo` (meta data and JSON-LD) and `ORGANIZATIONS`, the only place for organization data.
 - [`views/seo-head.ejs`](views/seo-head.ejs) - the `<head>` tags rendered from the `createSeo` result.
 - [`utils/sitemap.js`](utils/sitemap.js) - `createSitemap` route handler (cached with a TTL in production) and `escapeXml`.
