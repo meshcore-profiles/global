@@ -1,8 +1,8 @@
-const { readFileSync } = require('node:fs');
-const { join } = require('node:path');
-const { AndroidConfig, withGradleProperties, withProjectBuildGradle } = require('expo/config-plugins');
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { AndroidConfig, withGradleProperties, withProjectBuildGradle } from 'expo/config-plugins';
 
-const VERSIONS = Object.fromEntries(readFileSync(join(module.path, '../../../.tool-versions'), 'utf8').trim().split(/\r?\n/).map(line => line.split(/\s+/)));
+const VERSIONS = Object.fromEntries(readFileSync(join(import.meta.dirname, '../../../.tool-versions'), 'utf8').trim().split(/\r?\n/).map(line => line.split(/\s+/)));
 const [major, minor] = VERSIONS['android-platforms'].replace('android-', '').split('.');
 
 // Expo reads compileSdkVersion as an integer, so a minor SDK release can only be set on each Android project.
@@ -27,7 +27,7 @@ const withCompileSdk = config => withProjectBuildGradle(config, mod => {
 	return mod;
 });
 
-module.exports = config => withGradleProperties(withCompileSdk(config), mod => {
+export default config => withGradleProperties(withCompileSdk(config), mod => {
 	const { updateAndroidBuildProperty } = AndroidConfig.BuildProperties;
 	updateAndroidBuildProperty(mod.modResults, 'android.targetSdkVersion', major);
 	updateAndroidBuildProperty(mod.modResults, 'android.buildToolsVersion', VERSIONS['android-build-tools']);

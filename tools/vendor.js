@@ -28,17 +28,7 @@ export const createVendor = webDir => {
 		await writeFile(target(dir, fileName), text.replaceAll('\r\n', '\n'));
 	};
 
-	// transform: the one of esbuild. The default marker and layer-control images of Leaflet are not shipped.
-	const buildLeaflet = async transform => {
-		await copy('leaflet', 'leaflet', { 'dist/leaflet.js': 'leaflet.js', 'dist/leaflet.js.map': 'leaflet.js.map' });
-
-		const css = (await readFile(source('leaflet', 'dist/leaflet.css'), 'utf8')).replace(/[\w-]+\s*:\s*url\(images\/[^)]*\);?/g, '');
-		const { code } = await transform(css, { loader: 'css', minify: true });
-		await writeFile(target('leaflet', 'leaflet.css'), code);
-		await copyLicense('leaflet', 'leaflet');
-	};
-
-	return { source, target, copy, copyLicense, buildLeaflet };
+	return { source, target, copy, copyLicense };
 };
 
 // The version column of a library's row in the table of public/vendor/README.md (Directory | Library | Version | ...).

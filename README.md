@@ -20,8 +20,22 @@ Shared scripts used across every MeshCore backend project - added as a git submo
 - [`views/seo-head.ejs`](views/seo-head.ejs) - the `<head>` tags rendered from the `createSeo` result.
 - [`utils/sitemap.js`](utils/sitemap.js) - `createSitemap` route handler (cached with a TTL in production) and `escapeXml`.
 - [`utils/robots.js`](utils/robots.js) - `createRobots({ allow, disallow })` handler for `/robots.txt`.
-- [`tools/vendor.js`](tools/vendor.js) - `createVendor` (copies and license files from installed packages, the Leaflet build) and `readmeVersion` for the `npm run vendor` scripts of the flasher and the map and their tests.
+- [`tools/vendor.js`](tools/vendor.js) - `createVendor` (copies and license files from installed packages) and `readmeVersion` for the `npm run vendor` scripts of the flasher and the map and their tests.
 - [`tools/play-release-notes.js`](tools/play-release-notes.js) - run from a repo root: writes the Google Play release notes of an app version (default: `apps/mobile/app.json`) from every `locales/<lang>/mobile/appChangelog.json` to `locales/changelogs/<version>.txt`. Over Play's 500 characters it keeps the same first changes in every language and ends with a pointer to the full list in the app.
+- [`mobile/`](mobile) - components and Expo config plugins shared by the mobile apps, see [Mobile apps](#mobile-apps).
+
+## Mobile apps
+
+`mobile/` is used by the map and the flasher apps only; the backends never import it. Its rules:
+
+- Files with JSX end with `.jsx` and the config plugins with `.mjs`: the ESLint of the backend repos does not parse JSX, and `global` has no `package.json` that would make a plain `.js` plugin an ES module.
+- An app imports a shared file as `@mobile/ui/<name>`, a shared file reaches into the app as `@app/<path>` (its `src`). Both are `paths` in the app's `jsconfig.json`; the app's `metro.config.mjs` has to watch this folder.
+- What an app has to provide:
+  - `@app/theme`: `colors` (`text`, `textMuted`, `onAccent`, `crashBg`), `spacing`, `radius`, `MIN_TOUCH`, `typography` (`label`, `body`, `secondary`), `surface` and `buttonVariants` (`secondary` and any other the app uses).
+  - `@app/state/ThemeContext`: `useTheme()` with `accent`, the fill under white text.
+  - `@app/ui/Overlay`: `OverlayModal` and `Backdrop`.
+  - `@app/ui/iconData`: `ICONS`, generated from the sprite of its website.
+- `ui/motion.js` only holds the animation scale. Each app sets it from its own source with `setMotionScale`.
 
 ## Redis keys
 

@@ -1,4 +1,4 @@
-const { withAppBuildGradle } = require('expo/config-plugins');
+import { withAppBuildGradle } from 'expo/config-plugins';
 
 const SHARED = ['packages/core/src', 'locales', 'global/mobile'];
 
@@ -13,7 +13,7 @@ tasks.matching { it.name.startsWith('createBundle') && it.name.endsWith('JsAndAs
 `;
 
 // folders: more folders the app's bundle uses, relative to the repo root.
-module.exports = (config, { folders = [] } = {}) => withAppBuildGradle(config, mod => {
+export default (config, { folders = [] } = {}) => withAppBuildGradle(config, mod => {
 	const snippet = createSnippet([...SHARED, ...folders]);
 	if (!mod.modResults.contents.includes(snippet)) mod.modResults.contents += snippet;
 
