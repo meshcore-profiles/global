@@ -35,5 +35,5 @@ const CardSchema = new Schema({
 	linkable: Boolean,
 }, { _id: false });
 
-export { GifSchema, AttachmentSchema, CardSchema, CARD_TYPES };
+export { GifSchema, AttachmentSchema, CardSchema };
 

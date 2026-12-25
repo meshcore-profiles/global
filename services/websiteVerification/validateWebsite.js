@@ -182,4 +182,4 @@ const verifyWebsite = async ({ domain, token, userId = null, signal }) => {
 	return qualification.ok ? verifyDomainOwnership(domain, token, signal) : qualification;
 };
 
-export { initialValidation, verifyDomainOwnership, verifyWebsite, DOMAIN_REGEX, TXT_LABEL, TXT_VALUE_PREFIX, VERIFICATION_FILE_NAME, VERIFICATION_META_NAME, VERIFICATION_FILE_PATHS };
+export { initialValidation, verifyWebsite, DOMAIN_REGEX, TXT_VALUE_PREFIX, VERIFICATION_FILE_NAME, VERIFICATION_META_NAME };

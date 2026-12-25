@@ -1,11 +1,10 @@
 import { rateLimit } from 'express-rate-limit';
-import { RedisStore } from 'rate-limit-redis';
 import RedisClient from '../services/redis.js';
+import RateLimitStore from '../services/rateLimitStore.js';
 
-// `redis: false` keeps the counters in memory, for apps that can run without a configured Redis server
-export default ({ prefix, redis = true, ...options }) => rateLimit({
+export default ({ prefix, ...options }) => rateLimit({
 	standardHeaders: 'draft-7',
 	legacyHeaders: false,
-	store: redis ? new RedisStore({ sendCommand: (...args) => RedisClient.sendCommand(args), prefix }) : undefined,
+	store: new RateLimitStore({ client: RedisClient, prefix }),
 	...options,
 });
