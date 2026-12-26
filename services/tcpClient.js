@@ -1,6 +1,5 @@
 import { isIP, Socket } from 'node:net';
 import crypto from 'node:crypto';
-import { inflateRawSync } from 'node:zlib';
 
 const { TCPDATA_HOST, TCPDATA_PORT, NODE_ENV } = process.env;
 if (!TCPDATA_HOST || !TCPDATA_PORT) {
@@ -8,11 +7,12 @@ if (!TCPDATA_HOST || !TCPDATA_PORT) {
 	process.exit(1);
 }
 
-const INITIAL_RECONNECT_DELAY = 2000, MAX_RECONNECT_DELAY = 40000, TIMEOUT = 6000, EMBEDDING_TIMEOUT = 12000, MAX_QUEUE_SIZE = 1000, MAX_BUFFER_SIZE = 100 * 1024, MAX_WRITE_BACKLOG = 1024 * 1024;
+const INITIAL_RECONNECT_DELAY = 2000, MAX_RECONNECT_DELAY = 40000, TIMEOUT = 6000, MAX_QUEUE_SIZE = 1000, MAX_BUFFER_SIZE = 100 * 1024;
 const pendingRequests = new Map();
-let tcpSocket, buffer = '', isConnected = false, reconnectDelay = INITIAL_RECONNECT_DELAY, reconnectTimer = null, isShuttingDown = false;
+let tcpSocket, buffer = '', isConnected = false, isWritable = true, reconnectDelay = INITIAL_RECONNECT_DELAY, reconnectTimer = null;
 
 const failPendingRequests = () => {
+	if (pendingRequests.size === 0) return;
 	for (const request of pendingRequests.values()) {
 		clearTimeout(request.timeout);
 		request.resolve(null);
@@ -21,21 +21,33 @@ const failPendingRequests = () => {
 };
 
 const connectTCP = () => {
-	buffer = '';
+	if (reconnectTimer) {
+		clearTimeout(reconnectTimer);
+		reconnectTimer = null;
+	}
+
 	tcpSocket = new Socket();
-	tcpSocket.setEncoding('utf8');
 	tcpSocket.setKeepAlive(true);
 	tcpSocket.setNoDelay(true);
 
 	tcpSocket.connect(TCPDATA_PORT, TCPDATA_HOST, () => {
 		console.log(`Connected to TCP data service at ${TCPDATA_HOST}:${TCPDATA_PORT}`);
 		isConnected = true;
+		isWritable = true;
 		reconnectDelay = INITIAL_RECONNECT_DELAY;
 	});
 
 	tcpSocket.on('data', data => {
-		const lines = (buffer + data).split('\n');
-		buffer = lines.pop();
+		buffer += data.toString();
+
+		if (buffer.length > MAX_BUFFER_SIZE) {
+			console.error('Buffer overflow detected, reconnecting...');
+			tcpSocket.destroy();
+			return;
+		}
+
+		const lines = buffer.split('\n');
+		buffer = lines.pop() || '';
 
 		for (const line of lines) {
 			const trimmed = line.trim();
@@ -45,7 +57,7 @@ const connectTCP = () => {
 				const response = JSON.parse(trimmed);
 				const requestId = response.__reqId;
 				if (!requestId) {
-					console.warn('Received response without request ID:', response.error);
+					console.warn('Received response without request ID:', JSON.stringify(response));
 					continue;
 				}
 
@@ -57,23 +69,23 @@ const connectTCP = () => {
 
 				delete response.__reqId;
 				request.resolve(response);
-			} catch {
-				console.error(`Failed to parse TCP response (${trimmed.length} characters)`);
+			} catch (err) {
+				console.error('Failed to parse TCP response:', trimmed, err.message);
 			}
-		}
-
-		if (buffer.length > MAX_BUFFER_SIZE) {
-			console.error('Buffer overflow detected, reconnecting...');
-			tcpSocket.destroy();
 		}
 	});
 
-	tcpSocket.on('error', err => console.error('TCP data service error:', err.message));
+	tcpSocket.on('error', err => {
+		console.error('TCP data service error:', err.message);
+		isConnected = false;
+		isWritable = false;
+		failPendingRequests();
+	});
 
 	tcpSocket.on('close', () => {
 		isConnected = false;
+		isWritable = false;
 		failPendingRequests();
-		if (isShuttingDown) return;
 
 		if (reconnectDelay >= MAX_RECONNECT_DELAY) {
 			console.warn(`TCP reconnect delay reached maximum (${MAX_RECONNECT_DELAY}ms) - connection issues may persist`);
@@ -82,13 +94,15 @@ const connectTCP = () => {
 		reconnectTimer = setTimeout(connectTCP, reconnectDelay);
 		reconnectDelay = Math.min(reconnectDelay * 2, MAX_RECONNECT_DELAY);
 	});
+
+	tcpSocket.on('drain', () => {
+		isWritable = true;
+	});
 };
 
 const cleanup = signal => {
-	isShuttingDown = true;
-	isConnected = false;
-	tcpSocket.destroy();
-	clearTimeout(reconnectTimer);
+	if (tcpSocket && !tcpSocket.destroyed) tcpSocket.destroy();
+	if (reconnectTimer) clearTimeout(reconnectTimer);
 	failPendingRequests();
 	if (process.listenerCount(signal) === 1) process.exit(0);
 };
@@ -101,34 +115,41 @@ connectTCP();
 /**
  * Send a request to the TCP server with unique ID for request-response matching
  * @private
- * @param {string} type - Command name (e.g., 'geo_check')
- * @param {string} [value] - Command value, URL-encoded before sending
- * @param {number} [timeout] - Time to wait for the response in milliseconds
+ * @param {string} command - TCP command (e.g., 'geo_check:8.8.8.8', 'stats:', etc.)
  * @returns {Promise<object|null>} Parsed JSON response or null on error/timeout
  */
-const sendRequest = (type, value = '', timeout = TIMEOUT) => new Promise(resolve => {
-	if (!isConnected) return resolve(null);
+const sendRequest = command => new Promise(resolve => {
+	if (!isConnected || !isWritable) return resolve(null);
 
-	if (pendingRequests.size >= MAX_QUEUE_SIZE || tcpSocket.writableLength > MAX_WRITE_BACKLOG) {
-		console.warn(`TCP request queue full, rejecting ${type} request`);
+	if (typeof command !== 'string') {
+		console.error('Invalid TCP command: must be a string');
+		return resolve(null);
+	}
+
+	if (pendingRequests.size >= MAX_QUEUE_SIZE) {
+		console.warn(`TCP request queue full (${MAX_QUEUE_SIZE}), rejecting request`);
 		return resolve(null);
 	}
 
 	const requestId = crypto.randomBytes(8).toString('hex');
-	const line = `${type}:${encodeURIComponent(value.toWellFormed())}|${requestId}\n`;
-	if (line.length > MAX_BUFFER_SIZE) {
-		console.warn(`TCP request too large (${line.length} characters), rejecting ${type} request`);
-		return resolve(null);
-	}
-
-	pendingRequests.set(requestId, {
+	const requestObj = {
 		resolve,
 		timeout: setTimeout(() => {
 			if (pendingRequests.delete(requestId)) resolve(null);
-		}, timeout),
-	});
+		}, TIMEOUT),
+	};
 
-	tcpSocket.write(line);
+	pendingRequests.set(requestId, requestObj);
+
+	try {
+		const flushed = tcpSocket.write(`${command}|${requestId}\n`);
+		if (!flushed) isWritable = false;
+	} catch (err) {
+		console.error('TCP write error:', err.message);
+		pendingRequests.delete(requestId);
+		clearTimeout(requestObj.timeout);
+		resolve(null);
+	}
 });
 
 const DEV_FALLBACK_IP = '79.186.2.0';
@@ -145,7 +166,7 @@ const isPrivateIp = ip => (/^(127\.|10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|16
 const geoCheck = ip => {
 	if (!ip || !isIP(ip)) return Promise.resolve(null);
 	const target = (NODE_ENV === 'development' && isPrivateIp(ip)) ? DEV_FALLBACK_IP : ip;
-	return sendRequest('geo_check', target);
+	return sendRequest(`geo_check:${encodeURIComponent(target)}`);
 };
 
 /**
@@ -158,7 +179,7 @@ const geoCheck = ip => {
  */
 const checkEmail = email => {
 	if (!email || typeof email !== 'string') return Promise.resolve(null);
-	return sendRequest('check_email', email.trim());
+	return sendRequest(`check_email:${encodeURIComponent(email.trim())}`);
 };
 
 /**
@@ -171,7 +192,7 @@ const checkEmail = email => {
  */
 const checkBlockedDomain = domain => {
 	if (!domain || typeof domain !== 'string') return Promise.resolve(null);
-	return sendRequest('blocked_domains', domain.trim());
+	return sendRequest(`blocked_domains:${encodeURIComponent(domain.trim())}`);
 };
 
 /**
@@ -184,7 +205,7 @@ const checkBlockedDomain = domain => {
  */
 const checkGoodBot = ip => {
 	if (!ip || !isIP(ip)) return Promise.resolve(null);
-	return sendRequest('good_bots', ip);
+	return sendRequest(`good_bots:${encodeURIComponent(ip)}`);
 };
 
 /**
@@ -197,7 +218,7 @@ const checkGoodBot = ip => {
  */
 const checkInternalIp = ip => {
 	if (!ip || !isIP(ip)) return Promise.resolve(null);
-	return sendRequest('internal_ip', ip);
+	return sendRequest(`internal_ip:${encodeURIComponent(ip)}`);
 };
 
 /**
@@ -210,7 +231,7 @@ const checkInternalIp = ip => {
  */
 const checkForbiddenWords = text => {
 	if (!text || typeof text !== 'string') return Promise.resolve(null);
-	return sendRequest('forbidden_words', text);
+	return sendRequest(`forbidden_words:${encodeURIComponent(text)}`);
 };
 
 /**
@@ -223,7 +244,7 @@ const checkForbiddenWords = text => {
  */
 const checkWeakPassword = password => {
 	if (!password || typeof password !== 'string') return Promise.resolve(null);
-	return sendRequest('weak_passwords', password.trim());
+	return sendRequest(`weak_passwords:${encodeURIComponent(password.trim())}`);
 };
 
 /**
@@ -239,7 +260,7 @@ const checkWeakPassword = password => {
  */
 const checkNSFW = imagePathOrUrl => {
 	if (!imagePathOrUrl || typeof imagePathOrUrl !== 'string') return Promise.resolve(null);
-	return sendRequest('nsfw', imagePathOrUrl.trim());
+	return sendRequest(`nsfw:${encodeURIComponent(imagePathOrUrl.trim())}`);
 };
 
 /**
@@ -255,33 +276,7 @@ const checkNSFW = imagePathOrUrl => {
  */
 const getDominantColors = imagePathOrUrl => {
 	if (!imagePathOrUrl || typeof imagePathOrUrl !== 'string') return Promise.resolve(null);
-	return sendRequest('colors', imagePathOrUrl.trim());
-};
-
-/**
- * Computes an image embedding; vectors are comparable only within the same mode and model
- * @param {string} imagePathOrUrl - Absolute path to image file or HTTPS URL
- * @param {'copy'|'character'|'anime'} mode - 'copy' finds copies of the same image (any kind of picture), 'character' the same anime character, 'anime' similar anime artwork
- * @returns {Promise<object|null>} Embedding result or null
- * @example
- * const result = await tcpClient.getImageEmbedding('C:\\images\\photo.jpg', 'copy');
- * // { success: true, mode: 'copy', model: 'sscd_disc_mixup', embedding: '...' } - decode it with decodeEmbedding()
- */
-const getImageEmbedding = (imagePathOrUrl, mode) => {
-	if (!imagePathOrUrl || typeof imagePathOrUrl !== 'string') return Promise.resolve(null);
-	return sendRequest('image_embedding', JSON.stringify({ mode, image: imagePathOrUrl.trim() }), EMBEDDING_TIMEOUT);
-};
-
-/**
- * Decodes an embedding into a unit vector, so the dot product of two vectors is their cosine similarity
- * @param {string} embedding - The `embedding` field returned by getImageEmbedding()
- * @returns {Float32Array} Unit vector
- */
-const decodeEmbedding = embedding => {
-	const bytes = inflateRawSync(Buffer.from(embedding, 'base64'));
-	const vector = Float32Array.from(new Int8Array(bytes.buffer, bytes.byteOffset, bytes.length));
-	const norm = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
-	return vector.map(value => value / norm);
+	return sendRequest(`colors:${encodeURIComponent(imagePathOrUrl.trim())}`);
 };
 
 /**
@@ -294,7 +289,7 @@ const decodeEmbedding = embedding => {
  */
 const ipCheck = ip => {
 	if (!ip || !isIP(ip)) return Promise.resolve(null);
-	return sendRequest('ip_check', ip);
+	return sendRequest(`ip_check:${encodeURIComponent(ip)}`);
 };
 
 /**
@@ -304,7 +299,7 @@ const ipCheck = ip => {
  * const result = await tcpClient.geoCountries();
  * // { success: true, countries: [{ iso2: 'DE', name: 'Deutschland', emoji: '🇩🇪' }, ...] }
  */
-const geoCountries = () => sendRequest('geo_places', JSON.stringify({ op: 'countries' }));
+const geoCountries = () => sendRequest(`geo_places:${encodeURIComponent(JSON.stringify({ op: 'countries' }))}`);
 
 /**
  * Retrieves the states/provinces/voivodeships for a given country
@@ -317,7 +312,7 @@ const geoCountries = () => sendRequest('geo_places', JSON.stringify({ op: 'count
  */
 const geoStates = (country, lang) => {
 	if (!country || typeof country !== 'string') return Promise.resolve(null);
-	return sendRequest('geo_places', JSON.stringify({ op: 'states', country: country.trim(), lang: lang || undefined }));
+	return sendRequest(`geo_places:${encodeURIComponent(JSON.stringify({ op: 'states', country: country.trim(), lang: lang || undefined }))}`);
 };
 
 /**
@@ -333,7 +328,7 @@ const geoStates = (country, lang) => {
 const geoCities = (country, state, query) => {
 	if (!country || typeof country !== 'string') return Promise.resolve(null);
 	if (!query || typeof query !== 'string') return Promise.resolve(null);
-	return sendRequest('geo_places', JSON.stringify({ op: 'cities', country: country.trim(), state: state || '', q: query.trim() }));
+	return sendRequest(`geo_places:${encodeURIComponent(JSON.stringify({ op: 'cities', country: country.trim(), state: state || '', q: query.trim() }))}`);
 };
 
 /**
@@ -344,14 +339,14 @@ const geoCities = (country, state, query) => {
  * // {
  * //   success: true, status: 'ok',
  * //   connections: { active: 2, total: 10 },
- * //   cacheSize: { geoIp: 450, ipCheck: 120, goodBot: 30, nsfw: 0, colors: 0, embedding: 0, geoPlaces: 12 },
- * //   blacklist: 1250, emailBlacklist: 220, goodBots: 89, forbiddenWords: 342, weakPasswords: 50000, blockedDomains: 40, ipLists: 15000,
+ * //   cacheSize: { geoIp: 450, nsfw: 0, colors: 0, ipCheck: 120, goodBot: 30, geoPlaces: 12 },
+ * //   blacklist: 1250, emailBlacklist: 220, goodBots: 89, forbiddenWords: 342, weakPasswords: 50000, ipLists: 15000,
  * //   geoPlaces: { countries: 250, states: 3865 }, serverIpUpdatedAt: '2026-05-22T04:00:00.000Z',
  * //   startedAt: '2026-05-22T04:00:00.000Z', uptime: 3600,
  * //   requests: { global: { requests: 0, successes: 0, errors: 0 }, byCategory: { geo_check: {...}, ... } }
  * // }
  */
-const getStats = () => sendRequest('stats');
+const getStats = () => sendRequest('stats:');
 
 /**
  * Checks if the TCP client is currently connected to the server
@@ -370,11 +365,10 @@ export {
 	ipCheck,
 	checkNSFW,
 	getDominantColors,
-	getImageEmbedding,
-	decodeEmbedding,
 	geoCountries,
 	geoStates,
 	geoCities,
 	getStats,
 	isClientConnected
 };
+
