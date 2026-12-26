@@ -30,6 +30,13 @@ export const PROFILE = {
 	stateIdMax: 20,
 };
 
+export const LISTING = {
+	title: { min: 5, max: 80 },
+	description: { min: 20, max: 2000 },
+	price: { min: 100, max: 10000000 },
+	photosMax: 6,
+};
+
 export const CONTACT = {
 	emailMax: 320,
 	domainMax: 253,

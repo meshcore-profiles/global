@@ -21,12 +21,15 @@ const AttachmentSchema = new Schema({
 	spoiler: Boolean,
 }, { _id: false });
 
-const CARD_TYPES = ['companion', 'repeater', 'roomServer'];
+const CARD_TYPES = ['companion', 'repeater', 'roomServer', 'listing'];
 
 const CardSchema = new Schema({
 	type: { type: String, enum: CARD_TYPES, required: true },
 	nodeId: { type: String, required: true, maxlength: 24 },
-	name: { type: String, maxlength: 60 },
+	name: { type: String, maxlength: 80 },
+	listingType: { type: String, maxlength: 20 },
+	price: Number,
+	currency: { type: String, maxlength: 3 },
 	publicKey: { type: String, maxlength: 64 },
 	model: { type: String, maxlength: 60 },
 	preset: { type: String, maxlength: 30 },
