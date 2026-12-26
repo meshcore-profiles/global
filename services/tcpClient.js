@@ -26,7 +26,9 @@ const connectTCP = () => {
 		reconnectTimer = null;
 	}
 
+	buffer = '';
 	tcpSocket = new Socket();
+	tcpSocket.setEncoding('utf8');
 	tcpSocket.setKeepAlive(true);
 	tcpSocket.setNoDelay(true);
 
@@ -38,7 +40,7 @@ const connectTCP = () => {
 	});
 
 	tcpSocket.on('data', data => {
-		buffer += data.toString();
+		buffer += data;
 
 		if (buffer.length > MAX_BUFFER_SIZE) {
 			console.error('Buffer overflow detected, reconnecting...');
