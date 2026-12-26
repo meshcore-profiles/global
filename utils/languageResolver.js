@@ -3,8 +3,7 @@ const LANGUAGES = [
 	{ code: 'pl', name: 'Polski', htmlLang: 'pl', ogLocale: 'pl_PL' },
 ];
 
-const LANGUAGE_MAP = new Map(LANGUAGES.map(lang => [lang.code, lang]));
-const AVAILABLE_LANGUAGES = new Set(LANGUAGE_MAP.keys());
+const AVAILABLE_LANGUAGES = new Set(LANGUAGES.map(({ code }) => code));
 const DEFAULT_LANGUAGE = 'en';
 
 // defaultLanguage is per-site (req.site.defaultLanguage) - callers always pass it explicitly;
@@ -63,10 +62,8 @@ const isLanguageAgnosticPath = path => LANGUAGE_AGNOSTIC_PATHS.has(path) || path
 
 export {
 	LANGUAGES,
-	LANGUAGE_MAP,
 	AVAILABLE_LANGUAGES,
 	DEFAULT_LANGUAGE,
-	prefixFor,
 	langPath,
 	detectLanguagePrefix,
 	getLangCookie,

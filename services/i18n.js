@@ -51,5 +51,5 @@ i18next
 		returnEmptyString: false,
 	});
 
-export { i18next, resources, NAMESPACES, SUPPORTED, FALLBACK_LANGUAGE };
+export { i18next, resources, SUPPORTED, FALLBACK_LANGUAGE };
 
